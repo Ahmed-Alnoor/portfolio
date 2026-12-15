@@ -63,12 +63,21 @@ repo**, so don't commit `.mp4`s. Rules for anything video-related:
   `new Vimeo.Player(iframe)` exposes `play` / `pause` / `ended` / `timeupdate`. Drive has no
   equivalent — don't move the clips there.
 - **Autoplay needs `muted=1` + `playsinline=1`** in the embed URL, or iOS refuses inline.
-- **Never assume a clip's aspect ratio.** Each card sets `--ar` from the film's real ratio
-  (`100 ÷ the padding-top %` in the embed snippet Vimeo gives you). Add a new clip → add its
-  `--ar`, or the frame will letterbox.
+- **Aspect ratio corrects itself — but still set a sane `--ar`.** Once a player is ready the JS
+  reads `getVideoWidth()` / `getVideoHeight()` and rewrites the card's `--ar`, re-tagging it
+  `rl-wide` / `rl-tall`, so a wrong number in the markup heals on load. The inline `--ar` is
+  still what renders the first frame *and* the only ratio there is when Vimeo is blocked, so
+  put the real one in (`100 ÷ the padding-top %` from Vimeo's embed snippet) — a bad guess
+  just means one visible reflow instead of a permanently letterboxed frame.
+  Any code that re-shapes a card must `pad(); centerOn(active,true); paint();` afterwards —
+  reflowing the rail without re-centring makes the centre film read as inactive and restart.
 - **Adding a film** = one `<article class="rl-card">` (copy an existing one: swap the video id in
   `data-src` + the `Watch ↗` href, set `--ar`, set `rl-wide` or `rl-tall`) **plus** one more
-  `.rl-dot` button. The JS picks up card and dot counts on its own.
+  `.rl-dot` button. The JS picks up card and dot counts on its own. You do **not** need Vimeo's
+  embed snippet — the video id alone gives you the player URL, the `Watch ↗` link and the title.
+- **Reach `sync()` through `scheduleSync()`, never directly.** Priming the rail and the
+  IntersectionObserver both land in the same tick, and two direct calls start the opening film
+  twice; the 170 ms debounce also absorbs the pass-through cards when the reel wraps round.
 - **Keep the three fallbacks working**: a card only drops its `Watch ↗` placeholder once
   `player.ready()` resolves (proof Vimeo actually loaded — don't set `rl-live` just because the
   `src` was assigned, or a blocked Vimeo leaves blank black cards); no `player.js` calls
